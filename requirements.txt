@@ -1,0 +1,47 @@
+# --- Core LangChain ---
+langchain
+langchain-core
+langchain-community
+langchain-text-splitters
+
+# --- LLM & Embedding Providers ---
+langchain-mistralai
+langchain-openai
+langchain-huggingface
+mistralai
+openai
+
+# --- Vector Database ---
+chromadb
+langchain-chroma
+
+# --- Local Embedding Models ---
+sentence-transformers
+
+# --- Document Loaders ---
+pymupdf          # required by PyMuPDFLoader (app.py, createDatabase.py)
+pypdf             # required by PyPDFLoader (document_loaders/pdf.py)
+unstructured
+beautifulsoup4    # required by WebBaseLoader (document_loaders/webpage.py)
+lxml
+
+# --- Text Processing ---
+tiktoken
+
+# --- Environment Variables ---
+python-dotenv
+
+# --- Data Handling ---
+pandas
+numpy
+
+# --- API / App Layer (optional, for future FastAPI service) ---
+fastapi
+uvicorn
+
+# --- Web UI ---
+streamlit
+
+# --- Utilities ---
+tqdm
+requests
