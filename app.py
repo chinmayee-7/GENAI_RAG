@@ -1,7 +1,6 @@
 import streamlit as st
 import os
 import tempfile
-import uuid
 from dotenv import load_dotenv
 
 from langchain_mistralai import ChatMistralAI, MistralAIEmbeddings
@@ -11,8 +10,10 @@ from langchain_chroma import Chroma
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.chat_history import InMemoryChatMessageHistory
 
+# Load environment variables (.env file locally, Streamlit Secrets in Cloud)
 load_dotenv()
 
+# --- Page Config ---
 st.set_page_config(page_title="Mistral RAG Assistant", page_icon="📚", layout="wide")
 st.title("📚 Mistral RAG Document Assistant")
 
@@ -45,14 +46,14 @@ with st.sidebar:
                 tmp_file.write(uploaded_file.getvalue())
                 tmp_path = tmp_file.name
             
-            # 2. Load & Metadata
+            # 2. Load & Attach Metadata
             loader = PyMuPDFLoader(tmp_path)
             docs = loader.load()
             clean_filename = uploaded_file.name
             for doc in docs:
                 doc.metadata["file_name"] = clean_filename
                 
-            # 3. Split Text
+            # 3. Split Text into Chunks
             splitter = RecursiveCharacterTextSplitter(
                 chunk_size=1500,
                 chunk_overlap=300,
@@ -60,14 +61,20 @@ with st.sidebar:
             )
             chunks = splitter.split_documents(docs)
             
-            # 4. Store directly IN-MEMORY (No disk locks, instant overwrite)
-            st.session_state.vectorstore = Chroma.from_documents(
-                documents=chunks,
-                embedding=embedding_model
-            )
+            # 4. Store IN-MEMORY in smaller batches to avoid HTTP/API payload limit errors
+            batch_size = 50
+            vectorstore = Chroma(embedding_function=embedding_model)
+
+            for i in range(0, len(chunks), batch_size):
+                batch = chunks[i : i + batch_size]
+                vectorstore.add_documents(documents=batch)
+
+            st.session_state.vectorstore = vectorstore
             
+            # Clean up temporary local file
             os.remove(tmp_path)
             
+            # Reset chat history for new document
             st.session_state.messages = []
             st.session_state.chat_history.clear()
             st.success(f"Successfully processed **{clean_filename}** ({len(chunks)} chunks)!")
@@ -82,7 +89,7 @@ with st.sidebar:
 prompt_template = ChatPromptTemplate.from_messages(
     [
         ("system", """You are a helpful and precise AI assistant.
-
+        
 ### Core Instructions:
 1. **Fact Retrieval:** Answer the user's question using ONLY the facts provided in the "Context" section below. Do not use outside knowledge or assume details not present in the context.
 2. **Citations:** Always cite the source book name and page number(s) provided in the context header (e.g., "[Book: DL.pdf | Page 4]") when mentioning facts.
@@ -99,7 +106,7 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# Chat Input & Retrieval
+# --- Chat Input & Retrieval ---
 if query := st.chat_input("Ask a question about your document..."):
     if st.session_state.vectorstore is None:
         st.error("Please upload and process a document first!")
